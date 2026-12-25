@@ -57,14 +57,17 @@ public data class Series(val name: String, val values: List<Float?>)
 @Immutable
 public data class Slice(val name: String, val value: Float)
 
-/** The axis does not have to begin at zero here: a line shows change, not size. */
+/**
+ * The axis does not have to begin at zero here: a line shows change, not size. Without [format], numbers
+ * get as many decimals as it takes to tell the marks of the axis apart.
+ */
 @Composable
 public fun LineChart(
     labels: List<String>,
     series: List<Series>,
     modifier: Modifier = Modifier,
     height: Dp = 200.dp,
-    format: (Float) -> String = rememberNumberFormat(),
+    format: ((Float) -> String)? = null,
 ) {
     CategoryChart(labels, series, modifier, height, format, fromZero = false) { scale, colors, selected ->
         series.forEachIndexed { index, line ->
@@ -90,7 +93,7 @@ public fun BarChart(
     series: List<Series>,
     modifier: Modifier = Modifier,
     height: Dp = 200.dp,
-    format: (Float) -> String = rememberNumberFormat(),
+    format: ((Float) -> String)? = null,
 ) {
     CategoryChart(labels, series, modifier, height, format, fromZero = true) { scale, colors, selected ->
         val zero = size.height * (1 - scale.position(0f))
@@ -120,7 +123,7 @@ private fun CategoryChart(
     series: List<Series>,
     modifier: Modifier,
     height: Dp,
-    format: (Float) -> String,
+    ownFormat: ((Float) -> String)?,
     fromZero: Boolean,
     plot: DrawScope.(scale: Scale, colors: List<Color>, selected: Int) -> Unit,
 ) {
@@ -128,6 +131,7 @@ private fun CategoryChart(
         require(line.values.size == labels.size) { "${line.name} has ${line.values.size} values for ${labels.size} labels" }
     }
     val scale = remember(series, fromZero) { Scale.around(series.flatMap { it.values.filterNotNull() }, fromZero) }
+    val format = ownFormat ?: rememberNumberFormat(scale.decimals)
     val colors = LocalSeriesColors.current
     val lineColor = MaterialTheme.colorScheme.outlineVariant
     val textStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -239,12 +243,12 @@ private fun LegendEntry(color: Color, text: String) =
 
 /** Numbers as people write them where the phone is set to live. */
 @Composable
-private fun rememberNumberFormat(): (Float) -> String {
+private fun rememberNumberFormat(decimals: Int = 2): (Float) -> String {
     val locale = LocalConfiguration.current.locales[0]
-    return remember(locale) {
+    return remember(locale, decimals) {
         val format = NumberFormat.getNumberInstance(locale)
         ({ value: Float ->
-            format.maximumFractionDigits = decimalsFor(value)
+            format.maximumFractionDigits = maxOf(decimals, decimalsFor(value))
             format.format(value)
         })
     }

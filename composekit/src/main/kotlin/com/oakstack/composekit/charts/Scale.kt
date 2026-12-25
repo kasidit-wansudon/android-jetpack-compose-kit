@@ -5,9 +5,10 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
-/** The value axis: round numbers that enclose all values. */
-internal class Scale private constructor(val ticks: List<Double>) {
+/** The value axis: round numbers that enclose all values, and the decimals needed to write them. */
+internal class Scale private constructor(val ticks: List<Double>, val decimals: Int) {
     val min get() = ticks.first()
     val max get() = ticks.last()
 
@@ -43,7 +44,7 @@ internal class Scale private constructor(val ticks: List<Double>) {
             // Counted in whole steps: adding them up would collect rounding errors, and zero would not be zero.
             val first = floor(low / step + 1e-9).toLong()
             val last = ceil(high / step - 1e-9).toLong()
-            return Scale((first..last).map { it * step })
+            return Scale((first..last).map { it * step }, decimals = maxOf(2, -log10(power).roundToInt()))
         }
     }
 }
@@ -75,7 +76,6 @@ internal fun percentages(values: List<Float>): List<Int> {
     exact.indices.sortedByDescending { exact[it] - rounded[it] }.take(missing).forEach { rounded[it]++ }
     return rounded
 }
-
 
 /** Two decimals are enough for 12.34, but would turn 0.004 into nothing. */
 internal fun decimalsFor(value: Float): Int {

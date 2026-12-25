@@ -136,6 +136,12 @@ class ChartTest {
     }
 
     @Test
+    fun `values close to each other are not all written the same`() {
+        screen.setContent { LineChart(week, listOf(Series("EUR in USD", listOf(1.0812f, 1.0831f, 1.0824f)))) }
+        for (text in listOf("Mon: 1.0812", "Tue: 1.0831", "Wed: 1.0824")) screen.onNodeWithContentDescription(text).assertExists()
+    }
+
+    @Test
     fun `strips and bars are both mirrored from right to left`() {
         screen.setContent {
             CompositionLocalProvider(
