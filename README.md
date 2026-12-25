@@ -57,7 +57,7 @@ Button(onClick = { scope.launch { if (form.submit()) save(email.text, name.text)
 - A message appears when the user leaves the field, not at the first letter, and goes as soon as the
   mistake is corrected.
 - `submit()` shows all mistakes and puts the cursor into the first wrong field.
-- `remoteCheck` waits for a pause in typing. An answer for an older text is never shown under a newer one.
+- `remoteCheck` waits for a pause in typing and lets the text pass when it throws an `IOException`. An answer for an older text is never shown under a newer one.
 - Text and messages survive rotation and the death of the process. Do not use a field for passwords for
   that reason: the text ends up in the saved state.
 
@@ -94,7 +94,8 @@ tried, only the information it gets is tested.
 ## Limits
 
 - Charts are for up to about 30 labels: no zooming, no scrolling, six colors before they repeat.
-- Fields are single-line.
+- Fields are single-line. `submit()` knows the fields that are on the screen, in the order in which they
+  appeared there: a form belongs into a `Column`, not into a `LazyColumn`.
 - `compileSdk` is 36. Newer Compose versions need 37, so the BOM stays at 2026.06.01 for now.
 - `ThemeStore` keeps preferences on the device; it does not send them anywhere.
 

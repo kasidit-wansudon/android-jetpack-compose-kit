@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -110,6 +111,24 @@ class FormTest {
     }
 
     @Test
+    fun `the server is not asked about an empty optional field`() {
+        screen.setContent {
+            val form = rememberFormState()
+            val scope = rememberCoroutineScope()
+            val nickname = rememberFieldState(remoteCheck = { asked += it; "Unknown" })
+            Column {
+                KitTextField(nickname, "Nickname", form = form)
+                Button(onClick = { scope.launch { submitted += form.submit() } }) { Text("Send") }
+            }
+        }
+        screen.mainClock.advanceTimeBy(1000)
+        send()
+        screen.waitForIdle()
+        assertEquals(emptyList<String>(), asked)
+        assertEquals(listOf(true), submitted)
+    }
+
+    @Test
     fun `a slow answer for an old text is not shown under the new one`() {
         val slow = CompletableDeferred<String?>()
         lookUp = { if (it == "somchai") slow.await() else null }
@@ -126,6 +145,28 @@ class FormTest {
         send()
         screen.waitForIdle()
         assertEquals(listOf(false, true), submitted)
+    }
+
+    @Test
+    fun `a field that disappears while it is checked does not matter any more`() {
+        val slow = CompletableDeferred<String?>()
+        var company by mutableStateOf(true)
+        screen.setContent {
+            val form = rememberFormState()
+            val scope = rememberCoroutineScope()
+            val taxId = rememberFieldState(remoteCheck = { slow.await() })
+            Column {
+                if (company) KitTextField(taxId, "Tax ID", form = form)
+                Button(onClick = { scope.launch { submitted += form.submit() } }) { Text("Send") }
+            }
+        }
+        field("Tax ID").performTextInput("123")
+        send()
+        company = false
+        screen.waitForIdle()
+        slow.complete("Unknown")
+        screen.waitForIdle()
+        assertEquals(listOf(true), submitted)
     }
 
     @Test

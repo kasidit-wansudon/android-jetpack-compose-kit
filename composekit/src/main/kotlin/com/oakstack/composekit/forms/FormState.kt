@@ -91,7 +91,7 @@ public class FieldState internal constructor(initial: String, wasTouched: Boolea
         val asked = text
         if (verdict?.text == asked) return
         val message = try {
-            check(asked)
+            if (asked.isEmpty()) null else check(asked)
         } catch (_: IOException) {
             null // Nobody could be asked. The server has the last word when the form arrives.
         }
@@ -114,7 +114,8 @@ public class FormState internal constructor() {
     public suspend fun submit(): Boolean {
         val shown = fields.toList()
         val valid = coroutineScope { shown.map { async { it.validate() } }.awaitAll() }
-        val firstWrong = shown.getOrNull(valid.indexOf(false)) ?: return true
+        // A field that has left the screen meanwhile cannot be corrected and does not count.
+        val firstWrong = shown.filterIndexed { i, field -> !valid[i] && field in fields }.firstOrNull() ?: return true
         firstWrong.focus.requestFocus()
         return false
     }
@@ -133,7 +134,9 @@ public fun rememberFormState(): FormState = remember { FormState() }
 
 /**
  * The text survives rotation and the death of the process. [remoteCheck] is for questions only a server
- * can answer, such as "is this name taken"; it runs after a pause in typing and when the form is sent.
+ * can answer, such as "is this name taken"; it runs after a pause in typing and when the form is sent, but
+ * not for an empty text. An [IOException] means that nobody could be asked and lets the text pass; turn
+ * other failures of your HTTP library into one, they are not caught.
  */
 @Composable
 public fun rememberFieldState(
