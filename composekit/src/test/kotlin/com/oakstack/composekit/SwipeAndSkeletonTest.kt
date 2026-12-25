@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -14,6 +15,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -39,15 +42,20 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class SwipeAndSkeletonTest {
+    /** The switch "remove animations" in the system arrives here as 0. */
+    private val motion = object : MotionDurationScale {
+        override var scaleFactor = 1f
+    }
+
     @get:Rule
-    val screen = createAndroidComposeRule<ComponentActivity>()
+    val screen = createAndroidComposeRule<ComponentActivity>(motion)
 
     private val done = mutableListOf<String>()
+    private val group = RevealGroup()
 
     private fun showTwoRows(direction: LayoutDirection = LayoutDirection.Ltr) = screen.setContent {
         CompositionLocalProvider(LocalLayoutDirection provides direction) {
-            val group = rememberRevealGroup()
-            Column {
+            Column(Modifier.testTag("window").background(Color.Blue).padding(horizontal = 40.dp)) {
                 for (row in listOf("A", "B")) {
                     val actions = listOf("Archive", "Delete").map { name ->
                         RevealAction("$name $row", Color.Red, Color.White) { done += "$name $row" }
@@ -89,6 +97,36 @@ class SwipeAndSkeletonTest {
     }
 
     @Test
+    fun `a row that was caught by the finger while it closed still closes for the next one`() {
+        showTwoRows()
+        val a = screen.onNodeWithTag("A")
+        a.performTouchInput { swipeLeft() }
+        screen.mainClock.autoAdvance = false
+        screen.runOnUiThread { group.close() }
+        screen.mainClock.advanceTimeBy(80)
+        a.performTouchInput { down(centerLeft); moveBy(Offset(-width / 2f, 0f)) }
+        screen.mainClock.advanceTimeBy(80)
+        a.performTouchInput { up() }
+        screen.mainClock.autoAdvance = true
+        button("Delete A").assertExists()
+
+        screen.onNodeWithTag("B").performTouchInput { swipeLeft() }
+        button("Delete B").assertExists()
+        button("Delete A").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an open row does not reach out of its frame`() {
+        showTwoRows()
+        screen.onNodeWithTag("A").performTouchInput { swipeLeft() }
+        button("Delete A").assertExists()
+        val whole = screen.pictureOf("window")
+        val row = screen.onNodeWithTag("A").fetchSemanticsNode().boundsInWindow
+        assertEquals(Color.White, whole[row.left.toInt() + 2, row.top.toInt() + 2])
+        assertEquals(Color.Blue, whole[row.left.toInt() - 3, row.top.toInt() + 2])
+    }
+
+    @Test
     fun `a short movement does not open it and from right to left it is mirrored`() {
         showTwoRows(LayoutDirection.Rtl)
         screen.onNodeWithTag("A").performTouchInput { swipeLeft() }
@@ -126,6 +164,27 @@ class SwipeAndSkeletonTest {
         loading = false
         screen.onNodeWithText("Sample").assertExists()
         assertEquals(true, red())
+    }
+
+    /** Colors at one place of a placeholder during one passage of the light. */
+    private fun colorsInTime(): Set<Color> {
+        screen.mainClock.autoAdvance = false
+        screen.setContent {
+            KitTheme { Box(Modifier.testTag("box")) { Box(Modifier.skeleton(loading = true).size(100.dp)) } }
+        }
+        return (0..16).map {
+            screen.mainClock.advanceTimeBy(100)
+            screen.pictureOf("box").let { it[it.width / 2, it.height / 2] }
+        }.toSet()
+    }
+
+    @Test
+    fun `the light moves`() = assertTrue(colorsInTime().size > 2)
+
+    @Test
+    fun `the light stands still when animations are switched off`() {
+        motion.scaleFactor = 0f
+        assertEquals(1, colorsInTime().size)
     }
 
     @Test

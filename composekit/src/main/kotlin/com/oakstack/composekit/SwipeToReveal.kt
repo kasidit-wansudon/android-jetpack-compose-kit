@@ -99,7 +99,9 @@ public fun SwipeToReveal(
             }
         }
         snapshotFlow { group.open }.collect { open ->
-            if (open !== me && state.targetValue == Reveal.Open) state.animateTo(Reveal.Closed)
+            // In a coroutine of its own: a finger that catches the row cancels the animation, and would
+            // end this collection with it.
+            if (open !== me && state.targetValue == Reveal.Open) launch { state.animateTo(Reveal.Closed) }
         }
     }
 
