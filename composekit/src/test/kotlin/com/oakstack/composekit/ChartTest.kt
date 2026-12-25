@@ -156,6 +156,22 @@ class ChartTest {
         val y = strip.center.y.toInt()
         assertTrue(strip.left > picture.width / 2)
         assertTrue("the bar of Monday is under its strip", picture[strip.center.x.toInt(), y].let { it.red > 0.9f && it.green < 0.1f })
+        val besideThePlot = (strip.right.toInt() + 1 until picture.width).flatMap { x -> (0 until picture.height).map { picture[x, it] } }
+        assertTrue("the numbers of the axis stand on the right", besideThePlot.any { it != Color.White })
+    }
+
+    @Test
+    fun `slices follow each other clockwise from the top`() {
+        screen.setContent {
+            CompositionLocalProvider(LocalSeriesColors provides listOf(Color.Red, Color.Blue, Color.Green)) {
+                DonutChart(listOf(Slice("a", 2f), Slice("b", 1f), Slice("c", 1f)), Modifier.testTag("donut"))
+            }
+        }
+        val picture = screen.pictureOf("donut")
+        val diameter = picture.height
+        fun ring(x: Double, y: Double) = picture[(x * diameter).toInt(), (y * diameter).toInt()]
+        assertEquals(listOf(Color.Red, Color.Red), listOf(ring(0.79, 0.21), ring(0.79, 0.79)))
+        assertEquals(listOf(Color.Blue, Color.Green), listOf(ring(0.21, 0.79), ring(0.21, 0.21)))
     }
 
     @Test
