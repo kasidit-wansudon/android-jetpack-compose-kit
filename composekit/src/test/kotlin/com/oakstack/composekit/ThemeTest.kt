@@ -86,7 +86,7 @@ class ThemeTest {
         // The seed is lost in the scheme; its hue is what matters and that is kept by primary.
         val series = seriesColors(scheme.primary, dark)
         series.forEach { assertTrue("$name: ${contrast(it, scheme.surface)}", contrast(it, scheme.surface) >= 3f) }
-        series.zipWithNext { a, b -> assertTrue("$name, neighbours", contrast(a, b) >= 1.5f) }
+        series.zipWithNext().forEach { (a, b) -> assertTrue("$name, neighbours", contrast(a, b) >= 1.5f) }
     }
 
     @Test
